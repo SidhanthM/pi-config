@@ -1,15 +1,14 @@
 #!/bin/bash
-# Personal Apple Silicon macOS bootstrap. Never deletes unrelated app state.
+# Personal Apple Silicon macOS bootstrap for Pi. Never deletes unrelated app state.
 set -euo pipefail
 
 SOURCE="$(cd "$(dirname "$0")" && pwd -P)"
-TARGET="$HOME/.config"
+TARGET="$HOME/.pi-config"
 DRY_RUN=0
 YES=0
-NVIM=0
 BACKUP=""
 STEP=0
-TOTAL=8
+TOTAL=6
 CURRENT_STAGE="Setup"
 RESET='' PINK='' TEAL='' LAVENDER='' GREEN='' RED='' DIM='' BOLD=''
 if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ "${NO_COLOR+x}" != x ]; then
@@ -32,22 +31,19 @@ stage() {
   info "$2"
 }
 usage() {
-  printf '%s\n' 'Usage: ./install [--dry-run] [--yes] [--with-nvim]' \
+  printf '%s\n' 'Usage: ./install [--dry-run] [--yes]' \
     '  --dry-run    Print the plan; no writes, downloads or installs.' \
-    '  --yes        Skip this script’s confirmation and approve Herdr plugins.' \
-    '               Official installers may still ask their own questions.' \
-    '  --with-nvim  Install Neovim and restore lazy.nvim plugins (executes plugin code).'
+    '  --yes        Skip this script’s confirmation prompt.' \
+    '               The official Pi installer may still ask its own questions.'
 }
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
     --yes) YES=1 ;;
-    --with-nvim) NVIM=1 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
 done
-[ "$NVIM" -eq 0 ] || TOTAL=9
 fail() { printf '\n%s✗ %s: %s%s\n' "$RED" "$CURRENT_STAGE" "$*" "$RESET" >&2; exit 1; }
 run() {
   printf '  %s$ ' "$DIM"; printf '%q ' "$@"; printf '%s\n' "$RESET"
@@ -78,7 +74,7 @@ check_parents() {
   done
 }
 
-printf '\n%s%sDOTFILES / BLACK METAL%s\n' "$BOLD" "$PINK" "$RESET"
+printf '\n%s%sDOTFILES / PI%s\n' "$BOLD" "$PINK" "$RESET"
 if [ "$DRY_RUN" -eq 1 ]; then note 'Dry-run — preview only; nothing will change'; fi
 stage 'Preflight' 'Check platform, repository and destination safety.'
 [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || \
@@ -103,20 +99,18 @@ check_parents "$HOME/.pi"
 printf '\n%sInstall plan%s\n' "$TEAL" "$RESET"
 printf '  Source: %s\n  Config destination: %s\n' "$SOURCE" "$TARGET"
 printf '%s\n' \
-  '  Install Homebrew dependencies, Ghostty and JetBrainsMono Nerd Font.' \
-  '  Copy tracked files only, backing up changed destination files.' \
-  '  Add a managed config/Pi environment block to ~/.zshenv (with backup).' \
-  '  Install missing Pi/Herdr through official installers; restore Pi packages.' \
-  '  Install pinned drovr and herdr-lazy plugins; validate Herdr config.' \
-  '  No credential copying, model login, session stopping or automatic prompt.'
-[ "$NVIM" -eq 0 ] || printf '  Install Neovim; bootstrap and restore its plugins.\n'
+  '  Install Homebrew dependencies needed by Pi.' \
+  '  Copy tracked Pi files only, backing up changed destination files.' \
+  '  Add a managed Pi environment block to ~/.zshenv (with backup).' \
+  '  Install Pi if missing; restore its declared packages.' \
+  '  No credential copying, model login or automatic prompt.'
 if [ "$DRY_RUN" -eq 0 ] && [ "$YES" -eq 0 ]; then
   printf '\n%sProceed with installation? [y/N]%s ' "$PINK" "$RESET"
   read -r answer
   case "$answer" in y|Y|yes) ;; *) printf 'Cancelled.\n'; exit 0 ;; esac
 fi
 
-stage 'Shell tools' 'Install Homebrew CLI dependencies and zsh plugins.'
+stage 'Shell tools' 'Install Homebrew dependencies used by Pi.'
 if [ ! -x /opt/homebrew/bin/brew ]; then
   note 'Homebrew is missing. Install it from https://brew.sh first.'
   [ "$DRY_RUN" -eq 1 ] || exit 1
@@ -125,11 +119,7 @@ export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
 if [ "$DRY_RUN" -eq 0 ]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
-run brew install git node python starship zoxide eza fzf ripgrep fd \
-  zsh-autosuggestions zsh-syntax-highlighting zsh-completions
-
-stage 'Terminal & font' 'Install Ghostty and JetBrainsMono Nerd Font.'
-run brew install --cask ghostty font-jetbrains-mono-nerd-font
+run brew install git node ripgrep fd
 
 stage 'Config files' 'Copy tracked files only; back up anything being replaced.'
 if [ "$SOURCE" != "$TARGET" ]; then
@@ -149,10 +139,10 @@ if [ "$SOURCE" != "$TARGET" ]; then
     fi
   done < <(git -C "$SOURCE" ls-files -z)
 else
-  note 'Repository already lives at ~/.config — no copy needed.'
+  note 'Repository already lives at ~/.pi-config — no copy needed.'
 fi
 
-stage 'Shell environment' 'Connect zsh and Pi to ~/.config; preserve existing startup content.'
+stage 'Shell environment' 'Point Pi at ~/.pi-config; preserve existing startup content.'
 if [ "$DRY_RUN" -eq 1 ]; then
   note 'Would back up ~/.zshenv and add/update the managed environment block.'
 else
@@ -169,8 +159,7 @@ if text.count(begin) != text.count(end) or text.count(begin) > 1:
     raise SystemExit('Malformed managed block in ~/.zshenv; restore/review the backup.')
 text = re.sub(re.escape(begin) + r'.*?' + re.escape(end) + r'\n?', '', text, flags=re.S)
 block = '''# >>> dotfiles install >>>
-export ZDOTDIR="$HOME/.config/zsh"
-export PI_CODING_AGENT_DIR="$HOME/.config/pi/agent"
+export PI_CODING_AGENT_DIR="$HOME/.pi-config/pi/agent"
 export PATH="$PI_CODING_AGENT_DIR/bin:$HOME/.local/bin:$PATH"
 # <<< dotfiles install <<<
 '''
@@ -186,7 +175,6 @@ finally:
     if tmp.exists(): tmp.unlink()
 PY
 fi
-export ZDOTDIR="$TARGET/zsh"
 export PI_CODING_AGENT_DIR="$TARGET/pi/agent"
 export PATH="$PI_CODING_AGENT_DIR/bin:$HOME/.local/bin:$PATH"
 
@@ -216,50 +204,22 @@ install_official pi https://pi.dev/install.sh
 if [ "$DRY_RUN" -eq 0 ]; then
   command -v pi >/dev/null || fail 'Pi is not on PATH; follow its installer instructions and rerun.'
 fi
-run pi --version
 run pi update --extensions
 run pi list
 
-stage 'Herdr & plugins' 'Install Herdr if missing, then pinned drovr and herdr-lazy plugins.'
-install_official herdr https://herdr.dev/install.sh
-if [ "$DRY_RUN" -eq 0 ]; then
-  command -v herdr >/dev/null || fail 'Herdr is not on PATH; follow its installer instructions and rerun.'
-fi
-run herdr --version
-run herdr config check
-install_plugin() {
-  if [ "$YES" -eq 1 ]; then
-    run herdr plugin install "$1" --ref "$2" --yes
-  else
-    run herdr plugin install "$1" --ref "$2"
-  fi
-}
-install_plugin AVGVSTVS96/herdr-drovr 03f38edba501f63d3f7044fc99cf3ae55438401e
-install_plugin natori-hrj/herdr-lazy 8caad442f3710be6aff6872b03069068a931b38f
-run herdr plugin enable drovr
-run herdr plugin enable herdr-lazy
-run herdr plugin list --json
-if [ "$NVIM" -eq 1 ]; then
-  stage 'Neovim (optional)' 'Install the editor and restore lazy.nvim plugin revisions.'
-  run brew install neovim
-  run nvim --headless '+Lazy! restore' +qa
-fi
-
-stage 'Final checks' 'Validate shell syntax and show the next steps.'
-run zsh -n "$TARGET/zsh/.zshrc"
+stage 'Final checks' 'Show the Pi version and next steps.'
+run pi --version
 printf '\n'
 if [ "$DRY_RUN" -eq 1 ]; then
   ok 'Dry-run complete — nothing changed.'
-  note 'Run ./install when ready (or ./install --with-nvim for editor setup).'
+  note 'Run ./install when ready.'
 else
   ok 'Installation complete.'
   note "Backups: ${BACKUP:-none needed}"
   printf '\n%s%sNext steps%s\n' "$BOLD" "$TEAL" "$RESET"
-  info '1. Open a new Ghostty window.'
-  info '2. Run herdr, then pi in a pane.'
+  info '1. Open a new terminal window.'
+  info '2. Run pi from a project directory.'
   info '3. Use /login and /model in Pi to select an available model.'
   printf '\n'
-  note 'No Herdr sessions were stopped. Reload with: herdr server reload-config'
-  note 'Optional development SDKs and personal aliases were not installed.'
-  note 'Review personal ~/.zshenv source commands (e.g. Cargo) on a new machine.'
+  note 'Review personal ~/.zshenv source commands on a new machine.'
 fi

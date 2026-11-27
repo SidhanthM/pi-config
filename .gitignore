@@ -1,14 +1,13 @@
 # ignore everything…
 /*
-# …except what we explicitly track
+# …except what we explicitly track (Pi only)
 !/.gitignore
 !/README.md
 !/install
+!/LICENSE
 !/assets/
-!/ghostty/
-!/herdr/
-herdr/*
-!herdr/config.toml
+assets/*
+!assets/pi-terminal.png
 !/pi/
 pi/agent/*
 !pi/agent/settings.json
@@ -20,13 +19,8 @@ pi/agent/*
 # Company-specific work skill: keep it out of this repo.
 pi/agent/skills/sid-eod/
 !pi/agent/agents/
-!/nvim/
-!/starship.toml
-!/zsh/
 
 # generated / local junk
 .DS_Store
-.zsh_history
-.zcompdump*
 *.bak
 *.bak.*

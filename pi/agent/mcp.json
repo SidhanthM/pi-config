@@ -1,3 +1,10 @@
 {
-  "mcpServers": {}
+  "mcpServers": {
+    "google-services": {
+      "command": "/Users/sid_m/.local/bin/pi-google-services",
+      "args": [
+        "serve"
+      ]
+    }
+  }
 }
